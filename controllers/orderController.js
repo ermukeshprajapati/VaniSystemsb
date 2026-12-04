@@ -628,7 +628,7 @@
 // ==========================================
 // controllers/orderController.js
 // ==========================================
-
+const User = require('../models/User');
 const Order = require('../models/Order');
 const nodemailer = require('nodemailer');
 const { createReorderLink } = require('../services/reorderTokenService');
