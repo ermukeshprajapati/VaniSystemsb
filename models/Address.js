@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 
 const addressSchema = new mongoose.Schema({
@@ -13,7 +14,8 @@ const addressSchema = new mongoose.Schema({
   },
   fullName: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   phone: {
     type: String,
@@ -22,20 +24,51 @@ const addressSchema = new mongoose.Schema({
   },
   pincode: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   address: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   city: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   state: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
+  country: {
+    type: String,
+    default: 'India',
+    trim: true
+  },
+
+  // GPS LOCATION DETAILS
+  latitude: {
+    type: Number,
+    default: null
+  },
+  longitude: {
+    type: Number,
+    default: null
+  },
+  accuracy: {
+    type: Number,
+    default: null
+  },
+
+  // Address source: GPS or manually edited
+  source: {
+    type: String,
+    enum: ['gps', 'manual'],
+    default: 'manual'
+  },
+
   isDefault: {
     type: Boolean,
     default: false
@@ -44,7 +77,8 @@ const addressSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Index for user
+// Indexes
 addressSchema.index({ userId: 1 });
+addressSchema.index({ userId: 1, isDefault: -1 });
 
 module.exports = mongoose.model('Address', addressSchema);
