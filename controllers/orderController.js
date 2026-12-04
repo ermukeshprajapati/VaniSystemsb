@@ -631,6 +631,7 @@
 
 const Order = require('../models/Order');
 const nodemailer = require('nodemailer');
+const { createReorderLink } = require('../services/reorderTokenService');
 
 // ==========================================
 // GENERATE ORDER ID
@@ -824,6 +825,41 @@ const sendOrderEmail = async (
     const customerName = order.customerName || 'Customer';
 
     const orderStatus = status || order.status || 'Pending';
+    // ==========================================
+// SECURE REORDER BUTTON
+// ==========================================
+
+let reorderButtonHtml = '';
+let reorderButtonText = '';
+
+if (
+  eventType === 'status' &&
+  ['Delivered', 'Completed'].includes(orderStatus)
+) {
+  const reorderUrl = await createReorderLink(order);
+
+  if (reorderUrl) {
+    reorderButtonHtml = `
+      <div style="text-align:center;margin:28px 0;">
+
+        <a href="${escapeHtml(reorderUrl)}"
+           style="display:inline-block;background:#14213d;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:6px;font-weight:bold;">
+          REORDER NOW
+        </a>
+
+        <p style="font-size:12px;color:#666;margin-top:10px;">
+          This secure link expires in 24 hours and can be used once.
+        </p>
+
+      </div>
+    `;
+
+    reorderButtonText = `
+Reorder your delivered items (secure link expires in 24 hours):
+${reorderUrl}
+`;
+  }
+}
 
     let heading = 'Order Update';
     let message = 'Your order information has been updated.';
@@ -984,6 +1020,7 @@ const sendOrderEmail = async (
               </h3>
 
             </div>
+            ${reorderButtonHtml}
 
             <hr style="border:none;border-top:1px solid #eeeeee;margin:25px 0;">
 
@@ -1022,6 +1059,7 @@ Order Status: ${orderStatus}
 Payment Method: ${order.paymentMethod || 'N/A'}
 Payment Status: ${order.paymentStatus || 'N/A'}
 Grand Total: ₹${grandTotal.toFixed(2)}
+${reorderButtonText}
 
 Thank you for choosing Vani Systems Pvt. Ltd.
     `;
@@ -1765,5 +1803,6 @@ module.exports = {
   updateOrderStatus,
   cancelOrder,
   returnOrder,
-  getOrderStats
+  getOrderStats,
+  sendOrderEmail
 };
