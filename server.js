@@ -37,6 +37,7 @@ const candidateRoutes = require('./Routes/candidates');
 const galleryRoutes = require('./Routes/gallery');
 const videoGalleryRoutes = require("./Routes/videoGalleryRoutes");
 const contactQueryRoutes = require("./Routes/contactQueryRoutes");
+const reorderRoutes = require('./Routes/reorderRoutes');
 
 
 // Initialize Express app
@@ -493,6 +494,7 @@ app.use(
   '/api/gallery',
   galleryRoutes
 );
+app.use('/api/reorder', reorderRoutes);
 
 // ================================================================
 // HEALTH CHECK ENDPOINT
