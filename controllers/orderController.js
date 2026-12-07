@@ -825,41 +825,42 @@ const sendOrderEmail = async (
     const customerName = order.customerName || 'Customer';
 
     const orderStatus = status || order.status || 'Pending';
+
     // ==========================================
-// SECURE REORDER BUTTON
-// ==========================================
+    // SECURE REORDER BUTTON
+    // ==========================================
 
-let reorderButtonHtml = '';
-let reorderButtonText = '';
+    let reorderButtonHtml = '';
+    let reorderButtonText = '';
 
-if (
-  eventType === 'status' &&
-  ['Delivered', 'Completed'].includes(orderStatus)
-) {
-  const reorderUrl = await createReorderLink(order);
+    if (
+      eventType === 'status' &&
+      ['Delivered', 'Completed'].includes(orderStatus)
+    ) {
+      const reorderUrl = await createReorderLink(order);
 
-  if (reorderUrl) {
-    reorderButtonHtml = `
-      <div style="text-align:center;margin:28px 0;">
+      if (reorderUrl) {
+        reorderButtonHtml = `
+          <div style="text-align:center;margin:28px 0;">
 
-        <a href="${escapeHtml(reorderUrl)}"
-           style="display:inline-block;background:#14213d;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:6px;font-weight:bold;">
-          REORDER NOW
-        </a>
+            <a href="${escapeHtml(reorderUrl)}"
+               style="display:inline-block;background:#14213d;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:6px;font-weight:bold;">
+              REORDER NOW
+            </a>
 
-        <p style="font-size:12px;color:#666;margin-top:10px;">
-          This secure link expires in 24 hours and can be used once.
-        </p>
+            <p style="font-size:12px;color:#666;margin-top:10px;">
+              This secure link expires in 24 hours and can be used once.
+            </p>
 
-      </div>
-    `;
+          </div>
+        `;
 
-    reorderButtonText = `
+        reorderButtonText = `
 Reorder your delivered items (secure link expires in 24 hours):
 ${reorderUrl}
 `;
-  }
-}
+      }
+    }
 
     let heading = 'Order Update';
     let message = 'Your order information has been updated.';
@@ -1564,7 +1565,7 @@ const cancelOrder = async (req, res) => {
     }
 
     await order.save();
-
+ 
     // ==========================================
     // SEND CANCELLATION EMAIL
     // ==========================================
@@ -1806,3 +1807,8 @@ module.exports = {
   getOrderStats,
   sendOrderEmail
 };
+
+
+
+
+
