@@ -754,7 +754,7 @@ const candidateRoutes = require('./Routes/candidates');
 const galleryRoutes = require('./Routes/gallery');
 const videoGalleryRoutes = require("./Routes/videoGalleryRoutes");
 const contactQueryRoutes = require("./Routes/contactQueryRoutes");
-const latestInformationRoutes = require('./Routes/latestInformation');
+// const latestInformationRoutes = require('./Routes/latestInformation');
 const reorderRoutes = require('./Routes/reorderRoutes');
 const vacancyRoutes = require('./Routes/vacancyRoutes');
 
@@ -1201,7 +1201,7 @@ app.use(
 
 
 app.use("/api/contact-queries", contactQueryRoutes);
-app.use('/api/latest-information', latestInformationRoutes);
+// app.use('/api/latest-information', latestInformationRoutes);
 app.use("/api/videos", videoGalleryRoutes);
 // ================================================================
 // GALLERY ROUTES
