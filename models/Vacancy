@@ -1,0 +1,61 @@
+
+const mongoose = require("mongoose");
+
+const vacancySchema = new mongoose.Schema(
+  {
+    advertisementTitle: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    department: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    fees: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    openDate: {
+      type: Date,
+      required: true,
+    },
+
+    lastDate: {
+      type: Date,
+      required: true,
+    },
+
+    // PDF directly stored in MongoDB as Base64 Data URL
+    dataUrl: {
+      type: String,
+      required: true,
+      select: false,
+    },
+
+    mimeType: {
+      type: String,
+      default: "application/pdf",
+    },
+
+    originalName: {
+      type: String,
+      required: true,
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+module.exports = mongoose.model("Vacancy", vacancySchema);
