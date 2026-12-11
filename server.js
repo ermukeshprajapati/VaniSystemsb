@@ -484,6 +484,7 @@ app.use(
 
 app.use("/api/contact-queries", contactQueryRoutes);
 app.use("/api/videos", videoGalleryRoutes);
+app.use('/api/vacancies', vacancyRoutes);
 // ================================================================
 // GALLERY ROUTES
 // ================================================================
