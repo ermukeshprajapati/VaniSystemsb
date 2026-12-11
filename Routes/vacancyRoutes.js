@@ -13,7 +13,7 @@ const {
 } = require("../controllers/vacancyController");
 
 // Use your existing authentication middleware
-const { protect, admin } = require("../middleware/auth");
+const { protect, adminOnly } = require("../middleware/auth");
 
 // Public routes
 router.get("/", getVacancies);
