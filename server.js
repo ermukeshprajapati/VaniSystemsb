@@ -38,6 +38,7 @@
 // const videoGalleryRoutes = require("./Routes/videoGalleryRoutes");
 // const contactQueryRoutes = require("./Routes/contactQueryRoutes");
 // const reorderRoutes = require('./Routes/reorderRoutes');
+//const vacancyRoutes = require('./Routes/vacancyRoutes');
 
 
 // // Initialize Express app
