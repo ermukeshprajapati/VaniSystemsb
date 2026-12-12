@@ -31,7 +31,7 @@ const vacancySchema = new mongoose.Schema(
       required: true,
     },
 
-    // PDF directly stored in MongoDB as Base64 Data URL
+    // PDF directly MongoDB me Base64 Data URL ke roop me save hogi
     dataUrl: {
       type: String,
       required: true,
@@ -46,6 +46,7 @@ const vacancySchema = new mongoose.Schema(
     originalName: {
       type: String,
       required: true,
+      trim: true,
     },
 
     isActive: {
