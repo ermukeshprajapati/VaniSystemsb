@@ -1,64 +1,87 @@
 
+const mongoose = require("mongoose");
 const Vacancy = require("../models/Vacancy");
 
-// Maximum PDF size: 10 MB
-const MAX_PDF_SIZE = 10 * 1024 * 1024;
+const MAX_PDF_SIZE = 10 * 1024 * 1024; // 10 MB
 
-// Validate and decode Base64 PDF
+// =====================================================
+// VALIDATE PDF BASE64 DATA URL
+// =====================================================
+
 function validatePdf(dataUrl) {
-  if (!dataUrl || typeof dataUrl !== "string") {
-    throw new Error("Please select a PDF advertisement.");
+  if (typeof dataUrl !== "string" || !dataUrl.trim()) {
+    throw new Error("Advertisement PDF is required");
   }
 
   const match = dataUrl.match(
-    /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/
+    /^data:application\/pdf;base64,([A-Za-z0-9+/=\r\n]+)$/
   );
 
   if (!match) {
-    throw new Error("Invalid PDF Data URL.");
+    throw new Error("Please upload a valid PDF file");
   }
 
-  const buffer = Buffer.from(match[1], "base64");
+  const base64Data = match[1].replace(/\s/g, "");
+
+  if (!base64Data || base64Data.length % 4 !== 0) {
+    throw new Error("Invalid PDF Base64 data");
+  }
+
+  const buffer = Buffer.from(base64Data, "base64");
 
   if (!buffer.length) {
-    throw new Error("PDF file is empty.");
+    throw new Error("PDF file is empty");
   }
 
   if (buffer.length > MAX_PDF_SIZE) {
-    throw new Error("PDF size cannot exceed 10 MB.");
+    throw new Error("PDF size must not exceed 10 MB");
   }
 
-  // Verify PDF file signature
   if (buffer.subarray(0, 5).toString() !== "%PDF-") {
-    throw new Error("Invalid PDF file.");
+    throw new Error("Uploaded file is not a valid PDF");
   }
 
   return buffer;
 }
 
-// Format vacancy response without exposing Base64 data
+// =====================================================
+// VALIDATE DATE
+// =====================================================
+
+function isValidDate(value) {
+  if (!value) return false;
+
+  const date = new Date(value);
+
+  return !Number.isNaN(date.getTime());
+}
+
+// =====================================================
+// FORMAT VACANCY RESPONSE
+// =====================================================
+
 function formatVacancy(vacancy) {
-  const item = vacancy.toObject
-    ? vacancy.toObject()
-    : vacancy;
+  const item =
+    typeof vacancy.toObject === "function"
+      ? vacancy.toObject()
+      : { ...vacancy };
 
   delete item.dataUrl;
 
   item.advertisement =
-    `/vacancies/${item._id}/advertisement`;
+    `/api/vacancies/${item._id}/advertisement`;
 
   return item;
 }
 
 // =====================================================
 // PUBLIC: GET ACTIVE VACANCIES
+// GET /api/vacancies
 // =====================================================
 
 exports.getVacancies = async (req, res) => {
   try {
-    const vacancies = await Vacancy.find({
-      isActive: true,
-    })
+    const vacancies = await Vacancy.find({ isActive: true })
       .select("-dataUrl")
       .sort({ createdAt: -1 });
 
@@ -72,101 +95,19 @@ exports.getVacancies = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Unable to load notifications.",
-    });
-  }
-};
-
-// =====================================================
-// PUBLIC: GET SINGLE VACANCY
-// =====================================================
-
-exports.getVacancyById = async (req, res) => {
-  try {
-    const vacancy = await Vacancy.findOne({
-      _id: req.params.id,
-      isActive: true,
-    }).select("-dataUrl");
-
-    if (!vacancy) {
-      return res.status(404).json({
-        success: false,
-        message: "Advertisement not found.",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      data: formatVacancy(vacancy),
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Unable to load advertisement.",
-    });
-  }
-};
-
-// =====================================================
-// PUBLIC: DOWNLOAD PDF
-// =====================================================
-
-exports.downloadAdvertisement = async (req, res) => {
-  try {
-    const vacancy = await Vacancy.findOne({
-      _id: req.params.id,
-      isActive: true,
-    }).select("+dataUrl");
-
-    if (!vacancy || !vacancy.dataUrl) {
-      return res.status(404).json({
-        success: false,
-        message: "Advertisement PDF not found.",
-      });
-    }
-
-    const match = vacancy.dataUrl.match(
-      /^data:application\/pdf;base64,(.+)$/
-    );
-
-    if (!match) {
-      return res.status(500).json({
-        success: false,
-        message: "Stored PDF data is invalid.",
-      });
-    }
-
-    const pdfBuffer = Buffer.from(match[1], "base64");
-
-    const safeName = (vacancy.originalName || "advertisement.pdf")
-      .replace(/[^a-zA-Z0-9._-]/g, "_");
-
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(vacancy.originalName || "advertisement.pdf")}`
-    );
-    res.setHeader("Content-Length", pdfBuffer.length);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-
-    return res.send(pdfBuffer);
-  } catch (error) {
-    console.error("PDF download error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to download PDF.",
+      message: "Failed to fetch vacancies",
     });
   }
 };
 
 // =====================================================
 // ADMIN: GET ALL VACANCIES
+// GET /api/vacancies/admin/all
 // =====================================================
 
 exports.getAllVacancies = async (req, res) => {
   try {
-    const vacancies = await Vacancy.find()
+    const vacancies = await Vacancy.find({})
       .select("-dataUrl")
       .sort({ createdAt: -1 });
 
@@ -176,17 +117,139 @@ exports.getAllVacancies = async (req, res) => {
       data: vacancies.map(formatVacancy),
     });
   } catch (error) {
-    console.error("Admin vacancies error:", error);
+    console.error("Get all vacancies error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to load advertisements.",
+      message: "Failed to fetch all vacancies",
+    });
+  }
+};
+
+// =====================================================
+// PUBLIC: GET SINGLE VACANCY
+// GET /api/vacancies/:id
+// =====================================================
+
+exports.getVacancyById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vacancy ID",
+      });
+    }
+
+    const vacancy = await Vacancy.findOne({
+      _id: id,
+      isActive: true,
+    }).select("-dataUrl");
+
+    if (!vacancy) {
+      return res.status(404).json({
+        success: false,
+        message: "Vacancy not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: formatVacancy(vacancy),
+    });
+  } catch (error) {
+    console.error("Get vacancy by ID error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch vacancy",
+    });
+  }
+};
+
+// =====================================================
+// PUBLIC: DOWNLOAD ADVERTISEMENT PDF
+// GET /api/vacancies/:id/advertisement
+// =====================================================
+
+exports.downloadAdvertisement = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vacancy ID",
+      });
+    }
+
+    const vacancy = await Vacancy.findOne({
+      _id: id,
+      isActive: true,
+    }).select("+dataUrl");
+
+    if (!vacancy || !vacancy.dataUrl) {
+      return res.status(404).json({
+        success: false,
+        message: "Advertisement PDF not found",
+      });
+    }
+
+    const match = vacancy.dataUrl.match(
+      /^data:application\/pdf;base64,([A-Za-z0-9+/=\r\n]+)$/
+    );
+
+    if (!match) {
+      return res.status(500).json({
+        success: false,
+        message: "Stored advertisement PDF is invalid",
+      });
+    }
+
+    const pdfBuffer = Buffer.from(
+      match[1].replace(/\s/g, ""),
+      "base64"
+    );
+
+    if (
+      !pdfBuffer.length ||
+      pdfBuffer.subarray(0, 5).toString() !== "%PDF-"
+    ) {
+      return res.status(500).json({
+        success: false,
+        message: "Stored PDF file is corrupted",
+      });
+    }
+
+    const originalName = vacancy.originalName || "advertisement.pdf";
+
+    const safeName = originalName
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .replace(/_+/g, "_");
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(originalName)}`
+    );
+    res.setHeader("Content-Length", pdfBuffer.length);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
+    return res.status(200).send(pdfBuffer);
+  } catch (error) {
+    console.error("Download advertisement error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to download advertisement",
     });
   }
 };
 
 // =====================================================
 // ADMIN: CREATE VACANCY
+// POST /api/vacancies
 // =====================================================
 
 exports.createVacancy = async (req, res) => {
@@ -204,8 +267,11 @@ exports.createVacancy = async (req, res) => {
 
     if (
       !advertisementTitle ||
+      !advertisementTitle.trim() ||
       !department ||
+      !department.trim() ||
       fees === undefined ||
+      fees === null ||
       !openDate ||
       !lastDate ||
       !dataUrl ||
@@ -213,24 +279,30 @@ exports.createVacancy = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please fill all required fields.",
+        message: "Please provide all required vacancy fields",
       });
     }
 
-    const feeAmount = Number(fees);
-    const startDate = new Date(openDate);
-    const endDate = new Date(lastDate);
+    const numericFees = Number(fees);
 
-    if (
-      !Number.isFinite(feeAmount) ||
-      feeAmount < 0 ||
-      Number.isNaN(startDate.getTime()) ||
-      Number.isNaN(endDate.getTime()) ||
-      endDate < startDate
-    ) {
+    if (!Number.isFinite(numericFees) || numericFees < 0) {
       return res.status(400).json({
         success: false,
-        message: "Please enter valid fees and dates.",
+        message: "Please enter valid vacancy fees",
+      });
+    }
+
+    if (!isValidDate(openDate) || !isValidDate(lastDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid vacancy dates",
+      });
+    }
+
+    if (new Date(lastDate) < new Date(openDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "Last date cannot be before opening date",
       });
     }
 
@@ -239,18 +311,18 @@ exports.createVacancy = async (req, res) => {
     const vacancy = await Vacancy.create({
       advertisementTitle: advertisementTitle.trim(),
       department: department.trim(),
-      fees: feeAmount,
-      openDate: startDate,
-      lastDate: endDate,
+      fees: numericFees,
+      openDate: new Date(openDate),
+      lastDate: new Date(lastDate),
       dataUrl,
-      originalName,
       mimeType: "application/pdf",
-      isActive: isActive !== false,
+      originalName: originalName.trim(),
+      isActive: isActive === undefined ? true : Boolean(isActive),
     });
 
     return res.status(201).json({
       success: true,
-      message: "Advertisement created successfully.",
+      message: "Vacancy created successfully",
       data: formatVacancy(vacancy),
     });
   } catch (error) {
@@ -258,24 +330,33 @@ exports.createVacancy = async (req, res) => {
 
     return res.status(400).json({
       success: false,
-      message: error.message || "Unable to create advertisement.",
+      message: error.message || "Failed to create vacancy",
     });
   }
 };
 
 // =====================================================
 // ADMIN: UPDATE VACANCY
+// PUT /api/vacancies/:id
 // =====================================================
 
 exports.updateVacancy = async (req, res) => {
   try {
-    const vacancy = await Vacancy.findById(req.params.id)
-      .select("+dataUrl");
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vacancy ID",
+      });
+    }
+
+    const vacancy = await Vacancy.findById(id).select("+dataUrl");
 
     if (!vacancy) {
       return res.status(404).json({
         success: false,
-        message: "Advertisement not found.",
+        message: "Vacancy not found",
       });
     }
 
@@ -291,75 +372,112 @@ exports.updateVacancy = async (req, res) => {
     } = req.body;
 
     if (advertisementTitle !== undefined) {
+      if (
+        typeof advertisementTitle !== "string" ||
+        !advertisementTitle.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid advertisement title",
+        });
+      }
+
       vacancy.advertisementTitle = advertisementTitle.trim();
     }
 
     if (department !== undefined) {
+      if (
+        typeof department !== "string" ||
+        !department.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid department",
+        });
+      }
+
       vacancy.department = department.trim();
     }
 
     if (fees !== undefined) {
-      const feeAmount = Number(fees);
+      const numericFees = Number(fees);
 
-      if (!Number.isFinite(feeAmount) || feeAmount < 0) {
+      if (!Number.isFinite(numericFees) || numericFees < 0) {
         return res.status(400).json({
           success: false,
-          message: "Invalid fees.",
+          message: "Please enter valid vacancy fees",
         });
       }
 
-      vacancy.fees = feeAmount;
+      vacancy.fees = numericFees;
     }
 
     if (openDate !== undefined) {
-      const date = new Date(openDate);
-
-      if (Number.isNaN(date.getTime())) {
+      if (!isValidDate(openDate)) {
         return res.status(400).json({
           success: false,
-          message: "Invalid opening date.",
+          message: "Invalid opening date",
         });
       }
 
-      vacancy.openDate = date;
+      vacancy.openDate = new Date(openDate);
     }
 
     if (lastDate !== undefined) {
-      const date = new Date(lastDate);
-
-      if (Number.isNaN(date.getTime())) {
+      if (!isValidDate(lastDate)) {
         return res.status(400).json({
           success: false,
-          message: "Invalid last date.",
+          message: "Invalid last date",
         });
       }
 
-      vacancy.lastDate = date;
-    }
-
-    if (dataUrl) {
-      validatePdf(dataUrl);
-      vacancy.dataUrl = dataUrl;
-      vacancy.originalName = originalName || "advertisement.pdf";
-      vacancy.mimeType = "application/pdf";
-    }
-
-    if (isActive !== undefined) {
-      vacancy.isActive = isActive;
+      vacancy.lastDate = new Date(lastDate);
     }
 
     if (vacancy.lastDate < vacancy.openDate) {
       return res.status(400).json({
         success: false,
-        message: "Last date cannot be before opening date.",
+        message: "Last date cannot be before opening date",
       });
+    }
+
+    // New PDF provided ho tabhi existing PDF replace hogi
+    if (dataUrl !== undefined) {
+      validatePdf(dataUrl);
+      vacancy.dataUrl = dataUrl;
+      vacancy.mimeType = "application/pdf";
+    }
+
+    if (originalName !== undefined) {
+      if (
+        typeof originalName !== "string" ||
+        !originalName.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid advertisement file name",
+        });
+      }
+
+      vacancy.originalName = originalName.trim();
+    }
+
+    if (isActive !== undefined) {
+      if (typeof isActive !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: "isActive must be true or false",
+        });
+      }
+
+      vacancy.isActive = isActive;
     }
 
     await vacancy.save();
 
     return res.status(200).json({
       success: true,
-      message: "Advertisement updated successfully.",
+      message: "Vacancy updated successfully",
       data: formatVacancy(vacancy),
     });
   } catch (error) {
@@ -367,36 +485,46 @@ exports.updateVacancy = async (req, res) => {
 
     return res.status(400).json({
       success: false,
-      message: error.message || "Unable to update advertisement.",
+      message: error.message || "Failed to update vacancy",
     });
   }
 };
 
 // =====================================================
 // ADMIN: DELETE VACANCY
+// DELETE /api/vacancies/:id
 // =====================================================
 
 exports.deleteVacancy = async (req, res) => {
   try {
-    const vacancy = await Vacancy.findByIdAndDelete(req.params.id);
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vacancy ID",
+      });
+    }
+
+    const vacancy = await Vacancy.findByIdAndDelete(id);
 
     if (!vacancy) {
       return res.status(404).json({
         success: false,
-        message: "Advertisement not found.",
+        message: "Vacancy not found",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Advertisement deleted successfully.",
+      message: "Vacancy deleted successfully",
     });
   } catch (error) {
     console.error("Delete vacancy error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to delete advertisement.",
+      message: "Failed to delete vacancy",
     });
   }
 };
