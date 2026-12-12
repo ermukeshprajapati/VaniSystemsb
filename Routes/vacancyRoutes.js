@@ -12,23 +12,23 @@ const {
   deleteVacancy,
 } = require("../controllers/vacancyController");
 
-// Existing authentication middleware
-const { protect, adminOnly } = require("../middleware/auth");
+const {
+  protect,
+  adminOnly,
+} = require("../middleware/auth");
 
-// ===============================
+// =====================================================
 // PUBLIC ROUTES
-// ===============================
+// =====================================================
 
+// Active vacancies
 router.get("/", getVacancies);
 
-router.get("/:id/advertisement", downloadAdvertisement);
-
-router.get("/:id", getVacancyById);
-
-// ===============================
+// =====================================================
 // ADMIN ROUTES
-// ===============================
+// =====================================================
 
+// IMPORTANT: /admin/all ko /:id se pehle rakhein
 router.get("/admin/all", protect, adminOnly, getAllVacancies);
 
 router.post("/", protect, adminOnly, createVacancy);
@@ -36,5 +36,13 @@ router.post("/", protect, adminOnly, createVacancy);
 router.put("/:id", protect, adminOnly, updateVacancy);
 
 router.delete("/:id", protect, adminOnly, deleteVacancy);
+
+// =====================================================
+// PUBLIC DYNAMIC ROUTES
+// =====================================================
+
+router.get("/:id/advertisement", downloadAdvertisement);
+
+router.get("/:id", getVacancyById);
 
 module.exports = router;
